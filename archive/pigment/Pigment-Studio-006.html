@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pigment Studio — Experiment 006</title>
+<style>
+:root{color-scheme:dark;--bg:#181a1b;--panel:#232627;--line:#383c3c;--muted:#a8aeac;--accent:#d9b486}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f1eee8;font:14px system-ui,-apple-system,sans-serif}header{display:flex;align-items:center;justify-content:space-between;padding:22px 30px;border-bottom:1px solid var(--line)}h1{font-size:21px;margin:0;font-weight:650;letter-spacing:-.5px}header small,.muted{color:var(--muted)}main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding:24px;max-width:1540px;margin:auto}.stage,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stage{align-self:start;position:sticky;top:16px}.stage-top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px}.canvas-wrap{background:repeating-conic-gradient(#3c3d3d 0% 25%,#4a4b4b 0% 50%) 0 0/24px 24px;aspect-ratio:16/9}canvas{display:block;width:100%;height:100%;object-fit:contain}.transport{padding:16px 18px;display:grid;gap:12px}.row{display:flex;gap:10px;align-items:center}.space{justify-content:space-between}.transport .row input{flex:1}button,select,input[type=number]{border:1px solid #505454;background:#303435;color:#f5f1e9;border-radius:7px;padding:9px 12px;font:inherit}button{cursor:pointer}button:hover{background:#414646}button:disabled{opacity:.45;cursor:default}.primary{background:var(--accent);color:#221c15;border-color:var(--accent);font-weight:650}.primary:hover{background:#f0cd9f}input[type=range]{width:100%;accent-color:var(--accent)}.panel{padding:18px;display:grid;gap:15px}.panel h2{font-size:14px;margin:0;letter-spacing:.02em}.control{display:grid;gap:6px}.control label{display:flex;justify-content:space-between;align-items:center}.control output{font-variant-numeric:tabular-nums;color:#c6c9c5;font-size:12px}input[type=color]{padding:2px;width:44px;height:34px;border:1px solid var(--line);background:transparent;border-radius:6px}hr{border:0;border-top:1px solid var(--line);width:100%;margin:0}.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.export-grid select{width:100%;padding:8px}#status{font-size:12px;color:var(--muted);min-height:32px;line-height:1.5}progress{width:100%;accent-color:var(--accent)}.phase{font-size:12px;color:var(--accent)}.note{font-size:12px;line-height:1.55;color:var(--muted);margin:0}.timeline-label{font-variant-numeric:tabular-nums;white-space:nowrap}#error{display:none;padding:16px;color:#ffb5a5} @media(max-width:800px){main{grid-template-columns:1fr;padding:12px}header{padding:15px} .stage{position:static} .panel{grid-template-columns:1fr 1fr}.panel h2,.panel hr,.panel .wide{grid-column:1/-1}} 
+</style></head><body>
+<header><div><h1>Pigment Studio</h1><small>Experiment 006 · Cohesive powder + independent fine grains</small></div><small>Local renderer · No uploads</small></header>
+<main><section class="stage"><div class="stage-top"><strong>Animation preview</strong><span class="phase" id="phase">Entry</span></div><div class="canvas-wrap"><canvas id="view" width="960" height="540"></canvas><div id="error"></div></div><div class="transport"><div class="row"><button id="play" aria-label="Play or pause">▶ Play</button><button id="restart" title="Return to first frame">↺</button><button id="prev" title="Previous output frame" aria-label="Previous output frame">‹</button><button id="next" title="Next output frame" aria-label="Next output frame">›</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline"><span class="timeline-label" id="time">0.00 / 4.00 s</span></div><p class="note">The V5 powder body is unchanged at zero forward momentum. A separate layer of fine grains flies, spreads and settles independently. Set grain count to 0 to compare.</p></div></section>
+<aside class="panel"><div class="row space wide"><h2>Pigment</h2><button id="reset" type="button" title="Restore the original settings">Reset</button></div><div class="control"><label for="color">Color <input type="color" id="color" value="#a84634"></label></div>
+<div class="control"><label for="density" title="Opacity of pigment.">Density <output></output></label><input id="density" type="range" min="0.2" max="2" step="0.01" value="1.1" title="Opacity of pigment."></div>
+<div class="control"><label for="cohesion" title="Higher values overlap parcels and reduce separation.">Cohesion <output></output></label><input id="cohesion" type="range" min="0" max="1" step="0.01" value="0.72" title="Higher values overlap parcels and reduce separation."></div>
+<div class="control"><label for="parcels" title="Number of overlapping portions of the powder body.">Body parcels <output></output></label><input id="parcels" type="range" min="12" max="36" step="1" value="30" title="Number of overlapping portions of the powder body."></div>
+<div class="control"><label for="body" title="Size of each parcel.">Body size <output></output></label><input id="body" type="range" min="0.45" max="1.6" step="0.01" value="1" title="Size of each parcel."></div>
+<div class="control"><label for="turbulence" title="Static irregularity of the material edge; never rotates.">Edge irregularity <output></output></label><input id="turbulence" type="range" min="0" max="1.5" step="0.01" value="0.85" title="Static irregularity of the material edge; never rotates."></div>
+<div class="control"><label for="dust" title="Amount of fine grain around the mass.">Body-edge dust <output></output></label><input id="dust" type="range" min="0" max="1.5" step="0.01" value="0.85" title="Amount of fine grain around the mass."></div>
+<hr><h2>Flight</h2>
+<div class="control"><label for="direction" title="Travel direction; fixed for the duration.">Throw angle <output></output></label><input id="direction" type="range" min="0" max="360" step="1" value="25" title="Travel direction; fixed for the duration."></div>
+<div class="control"><label for="flight" title="Average impact time as a fraction of the entire clip. Lower = faster throw.">Flight fraction <output></output></label><input id="flight" type="range" min="0.1" max="0.55" step="0.01" value="0.25" title="Average impact time as a fraction of the entire clip. Lower = faster throw."></div>
+<div class="control"><label for="arrival" title="Variation in the individual landing times.">Arrival variation <output></output></label><input id="arrival" type="range" min="0" max="1.5" step="0.05" value="0.85" title="Variation in the individual landing times."></div>
+<div class="control"><label for="stretch" title="How much parcels elongate in the travel direction.">Flight stretch <output></output></label><input id="stretch" type="range" min="0" max="2.5" step="0.05" value="1.1" title="How much parcels elongate in the travel direction."></div>
+<div class="control"><label for="scatter" title="Sideways separation in flight.">Flight scatter <output></output></label><input id="scatter" type="range" min="0" max="2" step="0.05" value="0.6" title="Sideways separation in flight."></div>
+<hr><h2>Impact & settlement</h2>
+<div class="control"><label for="spread" title="Overall distance powder spreads after contact.">Impact spread <output></output></label><input id="spread" type="range" min="0" max="2" step="0.01" value="1.15" title="Overall distance powder spreads after contact."></div>
+<div class="control"><label for="breakup" title="Additional distance traveled by smaller parcels after impact.">Fragmentation <output></output></label><input id="breakup" type="range" min="0" max="2" step="0.05" value="0.55" title="Additional distance traveled by smaller parcels after impact."></div>
+<div class="control"><label for="settle" title="How quickly the pigment fans out and slows down.">Spread rate <output></output></label><input id="settle" type="range" min="0.2" max="2.5" step="0.05" value="1" title="How quickly the pigment fans out and slows down."></div>
+<div class="control"><label for="expand" title="Amount each parcel grows on contact (no rotation).">Impact expansion <output></output></label><input id="expand" type="range" min="0" max="2" step="0.05" value="0.9" title="Amount each parcel grows on contact (no rotation)."></div>
+<div class="control"><label for="momentum" title="Additional forward displacement upon impact; zero reproduces V5.">Forward momentum <output></output></label><input id="momentum" type="range" min="0" max="2" step="0.05" value="0" title="Additional forward displacement upon impact; zero reproduces V5."></div>
+<div class="control"><label for="duration" title="Overall animation duration.">Duration <output></output></label><input id="duration" type="range" min="2" max="8" step="0.5" value="4" title="Overall animation duration."></div>
+<hr><h2>Independent fine grains</h2>
+<div class="control"><label for="grainCount" title="Number of independently moving grains. Zero disables this layer.">Grain count <output></output></label><input id="grainCount" type="range" min="0" max="3000" step="50" value="1400" title="Number of independently moving grains. Zero disables this layer."></div>
+<div class="control"><label for="grainSize" title="Size of the individual grains; scales with output resolution.">Grain size <output></output></label><input id="grainSize" type="range" min="0.25" max="2.5" step="0.05" value="1.2" title="Size of the individual grains; scales with output resolution."></div>
+<div class="control"><label for="grainScatter" title="How far the detached grains travel after impact.">Grain spread <output></output></label><input id="grainScatter" type="range" min="0" max="2.5" step="0.05" value="1" title="How far the detached grains travel after impact."></div>
+<div class="control"><label for="grainVelocity" title="How much the grain arrival times differ.">Velocity variation <output></output></label><input id="grainVelocity" type="range" min="0" max="2" step="0.05" value="1" title="How much the grain arrival times differ."></div>
+<div class="control"><label for="grainSettle" title="How rapidly individual grain motion slows.">Grain settling rate <output></output></label><input id="grainSettle" type="range" min="0.2" max="2.5" step="0.05" value="0.8" title="How rapidly individual grain motion slows."></div>
+<div class="control"><label for="grainOpacity" title="Visibility of the independent grain layer.">Grain opacity <output></output></label><input id="grainOpacity" type="range" min="0" max="1" step="0.01" value="0.78" title="Visibility of the independent grain layer."></div>
+<div class="control"><label for="grainTone" title="Brightness and density variation among individual grains.">Grain tone variation <output></output></label><input id="grainTone" type="range" min="0" max="1" step="0.05" value="0.45" title="Brightness and density variation among individual grains."></div>
+<hr><h2>Variation</h2>
+<div class="control"><label for="seed">Random seed</label><div class="row"><input id="seed" type="number" min="1" max="99999" value="1284" style="width:100%;min-width:0"><button id="random" title="Generate a new seed">Shuffle</button></div></div>
+<div class="row wide"><button id="saveSettings">Save settings</button><button id="loadSettings">Load settings</button><input id="settingsFile" type="file" accept=".json,application/json" hidden></div><hr><h2>Export</h2><div class="export-grid wide"><div class="control"><label for="resolution">Resolution</label><select id="resolution"><option value="480">480 × 270</option><option value="960" selected>960 × 540</option><option value="1920">1920 × 1080</option></select></div><div class="control"><label for="fps">Frame rate</label><select id="fps"><option selected>24</option><option>30</option><option>60</option></select></div></div><label class="wide"><input id="alpha" type="checkbox"> Transparent background</label><div class="row wide"><button id="still">Save PNG</button><button id="export" class="primary" style="flex:1">Render PNG sequence</button></div><progress class="wide" id="progress" value="0" max="1" hidden></progress><button class="wide" id="cancel" hidden>Cancel render</button><div id="status" class="wide" role="status">Export creates a ZIP containing numbered PNG frames and settings. No video encoder is required.</div></aside></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), view=$('view');
+const composite=view.getContext('2d',{alpha:true});
+const bodyCanvas=document.createElement('canvas');
+bodyCanvas.width=view.width; bodyCanvas.height=view.height;
+const gl=bodyCanvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
+const vertex='attribute vec2 a; void main(){gl_Position=vec4(a,0.,1.);}';
+const fragment=`precision highp float;
+uniform vec2 res;uniform float t,seed,density,turb,dust,spread,angle,alpha,arrival,cohesion,parcels,body,flight,stretch,scatter,breakup,settle,expand,momentum;uniform vec3 pigment;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+12.31;a*=.5;}return v;}
+mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+float ease(float x){return x*x*(3.-2.*x);}
+void main(){
+ vec2 uv=gl_FragCoord.xy/res;
+ vec2 p=(uv-.5)*vec2(res.x/res.y,1.);
+ vec2 dir=vec2(cos(angle),sin(angle)),across=vec2(-dir.y,dir.x);
+ vec2 S=vec2(seed*.0137,seed*.0193);
+ float optical=0.,shade=0.,specks=0.;
+ // Many continuously overlapping parcels; no independent rigid parent bodies.
+ for(int i=0;i<36;i++){
+  float k=float(i);
+  if(k>=parcels)break;
+  vec2 key=S+vec2(k*13.27,k*43.61);
+  float a=hash(key)*6.2831853;
+  float j=hash(key+11.7),l=hash(key+21.3),m=hash(key+35.4);
+  float h=hash(key+3.7),n2=hash(key+7.9),n3=hash(key+27.1);
+  float daughter=smoothstep(.56,.86,h);
+  float contact=clamp(flight*(1.+arrival*(.32*(k/max(1.,parcels-1.)*2.-1.)+.05*(h*2.-1.))),.045,.85);
+  float fly=clamp(t/contact,0.,1.);
+  float post=max(0.,t-contact);
+  float travel=1.-pow(1.-fly,1.13);
+  float pressure=smoothstep(.04,1.,fly);
+  // Initial offsets are tiny, dispersing according to the user-controlled cohesion.
+  vec2 initial=rot(angle)*vec2(cos(a),sin(a))*(.013+.037*j)*(1.3-.6*cohesion);
+  vec2 center=-dir*(1.03*(1.-travel));
+  vec2 drift=across*(h-.5)*.10*scatter*pressure*(1.-.6*cohesion)+dir*(j-.5)*.035*pressure;
+  float b=a+angle+(m-.5)*.55*turb;
+  vec2 ray=vec2(cos(b),sin(b)),side=vec2(-ray.y,ray.x);
+  float kick=1.-exp(-post*(8.+l*11.)*settle);
+  // Outward displacement is monotonic. No angular movement of the material.
+  float spacing=1.35-.65*cohesion;
+  float anchor=mix(.28,1.,smoothstep(.06,.28,j));
+  vec2 fan=ray*(.045+.22*m*m)*spread*kick*anchor*spacing+
+      side*(j-.5)*.045*turb*spread*kick*kick*spacing+dir*(.055+.13*momentum)*kick*spread;
+  float since=max(0.,post-(.025+.08*n2));
+  float eject=1.-exp(-since*(5.+8.*n2)*settle);
+  vec2 branch=ray*(.045+.11*n3)*spread*eject*breakup*spacing;
+  vec2 c=center+initial+drift+fan+daughter*branch;
+  // The parcels retain their own fixed orientations throughout the animation.
+  // Size, opacity and translation may change, but NO time-varying angle or shear.
+  float baseR=(.045+.045*l)*body*(.86+.50*cohesion)*sqrt(24./parcels)*mix(1.,.58,daughter);
+  float stretchFlight=stretch*(.48+.57*n3)*smoothstep(.02,.68,fly)*(1.-kick);
+  float extension=expand*kick*(.28+.48*m);
+  float width=baseR*(1.+extension+stretchFlight+.18*expand*daughter*eject);
+  float height=baseR*(1.+expand*kick*(.16+.28*j)-.18*min(stretchFlight,2.));
+  float theta=angle+(j-.5)*.55; // constant: body rotation is explicitly forbidden
+  vec2 z=(rot(-theta)*(p-c))/vec2(width,height);
+  float radial=length(z);
+  if(radial<2.55){
+    // Every noise sample is in material coordinates, not continuously
+    // advancing through the noise field. The grain moves WITH the fragment.
+    vec2 warp=vec2(fb(z*1.8+key),fb(z*1.7+key.yx))-.5;
+    vec2 zz=z+warp*turb*1.05;
+    float tex=fb(zz*3.8+key);
+    float detail=noise(zz*21.+key);
+    float grit=hash(floor(zz*72.)+key);
+    float edge=length(zz)+(tex-.48)*.58;
+    float core=(1.-smoothstep(.53,1.13,edge))*(.72+.28*detail);
+    float edgeBreak=smoothstep(.34,.65,fb(zz*9.5+key));
+    float mist=(1.-smoothstep(.95,2.05,edge))*edgeBreak*dust*(.20+.12*daughter*eject);
+    float weight=mix(1.,.74,daughter);
+    float contribution=(core*1.75+mist)*density*weight*(.87+.13*grit)*24./parcels;
+    optical+=contribution;
+    shade+=contribution*((tex-.48)*.20+(detail-.5)*.19+(grit-.5)*.16+(h-.5)*.13);
+    // Grains are stable in the local coordinates of each fragment.
+    vec2 gg=z*(13.+9.*n2);vec2 cell=floor(gg),ff=fract(gg);
+    float gh=hash(cell+key);
+    vec2 cp=vec2(hash(cell+key+1.4),hash(cell+key+7.1));
+    float dotp=1.-smoothstep(.055,.17,length(ff-cp));
+    float envelope=(1.-smoothstep(.85,2.55,radial))*smoothstep(.5,1.2,radial);
+    specks+=dotp*step(.68-dust*.15,gh)*envelope*dust*.37;
+  }
+ }
+ float grain=hash(floor(gl_FragCoord.xy));
+ float A=(1.-exp(-optical*1.8));
+ A=clamp(A+specks,0.,1.)*smoothstep(0.,.025,t);
+ float sh=shade/max(optical,.001);
+ vec3 col=clamp(pigment*(1.+sh)+vec3(.025)*(1.-A),0.,1.);
+ vec3 paper=vec3(.92,.886,.81)+(noise(p*65.)-.5)*.037+(grain-.5)*.042;
+ if(alpha>.5)gl_FragColor=vec4(col,A);else gl_FragColor=vec4(mix(paper,col,A),1.);
+}`;
+let program;
+function compile(type,src){const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x}
+try{if(!gl)throw Error('WebGL is not available. Enable hardware acceleration or try Chrome/Firefox.');program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);}catch(e){$('error').style.display='block';$('error').textContent=e.message;view.style.display='none';throw e}
+const loc=Object.fromEntries(['res','t','seed','density','turb','dust','spread','angle','alpha','arrival','cohesion','parcels','body','flight','stretch','scatter','breakup','settle','expand','momentum','pigment'].map(k=>[k,gl.getUniformLocation(program,k)]));const numeric=['density','turbulence','dust','spread','direction','duration','seed','arrival','cohesion','parcels','body','flight','stretch','scatter','breakup','settle','expand','momentum','grainCount','grainSize','grainScatter','grainVelocity','grainSettle','grainOpacity','grainTone'];
+function settings(){return Object.assign(Object.fromEntries(numeric.map(id=>[id,Number($(id).value)])),{color:$('color').value,alpha:$('alpha').checked,fps:Number($('fps').value),width:Number($('resolution').value)})}
+// Independent fine grains. These are not a moving noise field or rigid body parts.
+// A seed gives each grain persistent physical parameters, so scrubbing/export agree.
+let grainCacheKey='',grainCache=[],stampKey='',stamps=[];
+function rand32(seed){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)>>>0;let z=x;z=Math.imul(z^(z>>>15),z|1);z^=z+Math.imul(z^(z>>>7),z|61);return ((z^(z>>>14))>>>0)/4294967296}}
+function grains(s){
+ const key=s.seed+':'+s.grainCount;
+ if(key===grainCacheKey)return grainCache;
+ grainCacheKey=key;
+ const R=rand32((Math.floor(s.seed)^0xf10a1d03)>>>0);
+ grainCache=Array.from({length:Math.round(s.grainCount)},()=>({
+   speed:R(),lag:R(),offsetX:(R()+R()-1),offsetY:(R()+R()-1),
+   bearing:R()*Math.PI*2,range:R(),drag:R(),size:R(),opacity:R(),tone:R(),twist:R()
+ }));
+ return grainCache;
+}
+function grainPosition(g,t,s){
+ const theta=s.direction*Math.PI/180,dx=Math.cos(theta),dy=Math.sin(theta);
+ const ax=-dy,ay=dx;
+ // Compact launch, then speed variation tears tiny grains away from the body.
+ const contact=Math.min(.92,Math.max(.045,s.flight*(1+s.arrival*.24*(g.speed*2-1)+s.grainVelocity*.25*(g.lag*2-1))));
+ const flight=Math.min(1,Math.max(0,t/contact));
+ const post=Math.max(0,t-contact);
+ const travel=1-Math.pow(1-flight,1.13);
+ const advance=-1.03*(1-travel);
+ const lateral=g.offsetY*(.035+.085*s.scatter*flight)*(1-.35*s.cohesion);
+ const longitudinal=g.offsetX*.045*(1+.75*flight*s.stretch);
+ // Impact adds a one-time radial ejection and forward drift. No oscillation.
+ // Finite ease-out: velocity approaches zero smoothly at the deposit point.
+ const stopTime=(.36+.22*g.drag)/Math.max(.2,s.grainSettle);
+ const u=Math.min(1,Math.max(0,post/stopTime));
+ const damp=1-Math.pow(1-u,2.5+2*g.drag);
+ const distance=(.045+.48*Math.pow(g.range,1.55))*s.grainScatter*(.7+.3*s.spread);
+ const push=distance*damp;
+ const bx=Math.cos(g.bearing),by=Math.sin(g.bearing);
+ const forward=(.035+.15*s.momentum)*s.grainScatter*damp;
+ return {x:dx*(advance+longitudinal+forward)+ax*lateral+bx*push,
+         y:dy*(advance+longitudinal+forward)+ay*lateral+by*push,
+         flight,post};
+}
+function grainStamps(s){
+ const key=s.color+':'+s.grainTone;
+ if(key===stampKey)return stamps;
+ stampKey=key;const rgb=[1,3,5].map(i=>parseInt(s.color.slice(i,i+2),16));
+ // Antialiased, softly irregular specks, not large circles or glitter.
+ stamps=Array.from({length:12},(_,i)=>{
+   const c=document.createElement('canvas');c.width=c.height=24;
+   const q=c.getContext('2d'),R=rand32(7231+17*i);
+   const rgb2=rgb.map(v=>Math.max(0,Math.min(255,Math.round(v*(1+(i/11-.5)*.7*s.grainTone)))));
+   const tint=rgb2.join(',');
+   const gradient=q.createRadialGradient(12,12,1,12,12,11);
+   gradient.addColorStop(0,'rgba('+tint+',1)');gradient.addColorStop(.57,'rgba('+tint+',.85)');gradient.addColorStop(.86,'rgba('+tint+',.35)');gradient.addColorStop(1,'rgba('+tint+',0)');
+   q.fillStyle=gradient;q.beginPath();
+   for(let a=0;a<12;a++){const angle=a*Math.PI/6,r=8.8+2.3*R();const x=12+Math.cos(angle)*r,y=12+Math.sin(angle)*r;if(a===0)q.moveTo(x,y);else q.lineTo(x,y)}
+   q.closePath();q.fill();return c;
+ });
+ return stamps;
+}
+function drawGrains(ctx,width,height,t,s){
+ if(!s.grainCount||!s.grainOpacity||t<=0)return;
+ const list=grains(s),images=grainStamps(s),scale=height/540;
+ ctx.save();ctx.globalCompositeOperation='source-over';
+ for(const g of list){
+   const q=grainPosition(g,t,s);
+   const x=width/2+q.x*height,y=height/2-q.y*height;
+   const radius=(.32+1.65*Math.pow(g.size,2.5))*s.grainSize*scale;
+   if(x+radius<0||x-radius>width||y+radius<0||y-radius>height)continue;
+   // Grains become more opaque on contact and remain as deposited pigment.
+   const landed=1-Math.exp(-q.post*14);
+   ctx.globalAlpha=Math.min(1,s.grainOpacity*(.22+.68*g.opacity)*(.72+.28*landed)*Math.min(1,t/.025));
+   const stamp=images[Math.min(11,Math.floor(g.tone*12))];
+   ctx.drawImage(stamp,x-radius,y-radius,2*radius,2*radius);
+ }
+ ctx.restore();
+}
+function render(p,s=settings()){
+ if(bodyCanvas.width!==view.width||bodyCanvas.height!==view.height){bodyCanvas.width=view.width;bodyCanvas.height=view.height;}const f=(k,v)=>gl.uniform1f(loc[k],v);gl.viewport(0,0,view.width,view.height);gl.uniform2f(loc.res,view.width,view.height);f('t',p);f('seed',s.seed);f('density',s.density);f('turb',s.turbulence);f('dust',s.dust);f('spread',s.spread);f('angle',s.direction*Math.PI/180);f('alpha',s.alpha?1:0);f('arrival',s.arrival);for(const k of ['cohesion','parcels','body','flight','stretch','scatter','breakup','settle','expand','momentum'])f(k,s[k]);gl.uniform3fv(loc.pigment,[1,3,5].map(i=>parseInt(s.color.slice(i,i+2),16)/255));gl.drawArrays(gl.TRIANGLES,0,6);
+ composite.clearRect(0,0,view.width,view.height);composite.drawImage(bodyCanvas,0,0);
+ drawGrains(composite,view.width,view.height,p,s);
+}
+let pos=.32,initialPreview=true,playing=false,last=0,busy=false,cancel=false,raf=0;
+function update(){render(pos);$('scrub').value=Math.round(pos*1000);$('time').textContent=(pos*Number($('duration').value)).toFixed(2)+' / '+Number($('duration').value).toFixed(2)+' s';$('phase').textContent=pos<Number($('flight').value)*.65?'In flight':pos<Number($('flight').value)*1.4?'Staggered impact':pos<Math.min(.9,Number($('flight').value)+.3)?'Spread':'Settlement'}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play'}
+function tick(now){if(!playing)return;pos=Math.min(1,pos+(now-last)/1000/Number($('duration').value));last=now;update();if(pos>=1)pause();else raf=requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(playing){pause();return}if(pos>=1||initialPreview)pos=0;initialPreview=false;last=performance.now();playing=true;$('play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)};
+$('restart').onclick=()=>{pause();initialPreview=false;pos=0;update()};$('scrub').oninput=()=>{pause();initialPreview=false;pos=Number($('scrub').value)/1000;update()};
+function refreshSlider(el){el.parentElement.querySelector('output').textContent=(el.id==='flight'?Math.round(Number(el.value)*100)+'%':el.value)+(el.id==='duration'?' s':el.id==='direction'?'°':'')}
+function refreshAll(){for(const el of document.querySelectorAll('.control input[type=range]'))refreshSlider(el)}
+for(const el of document.querySelectorAll('.control input[type=range]'))el.addEventListener('input',()=>{refreshSlider(el);update()});
+refreshAll();
+for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{pause();initialPreview=false;const frames=Math.round(Number($('duration').value)*Number($('fps').value));pos=Math.max(0,Math.min(1,(Math.round(pos*(frames-1))+d)/(frames-1)));update()};
+$('reset').onclick=()=>{pause();for(const el of document.querySelectorAll('.panel input')){if(el.type==='checkbox')el.checked=el.defaultChecked;else el.value=el.defaultValue;}for(const el of document.querySelectorAll('.panel select'))el.selectedIndex=[...el.options].findIndex(o=>o.defaultSelected);refreshAll();update();};
+for(const id of ['seed','color','alpha'])$(id).addEventListener('input',update);
+$('random').onclick=()=>{$('seed').value=1+Math.floor(Math.random()*99999);if(pos===0)pos=.38;update()};
+function blob(){gl.finish();return new Promise((resolve,reject)=>view.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed')),'image/png'))}
+function download(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+$('saveSettings').onclick=()=>{download(new Blob([JSON.stringify({...settings(),experiment:6},null,2)],{type:'application/json'}),'pigment-settings-'+$('seed').value+'.json');$('status').textContent='Settings saved.'};
+$('loadSettings').onclick=()=>$('settingsFile').click();
+$('settingsFile').onchange=async()=>{try{const file=$('settingsFile').files[0];if(!file)return;const saved=JSON.parse(await file.text());if(!saved||typeof saved!=='object'||Array.isArray(saved))throw Error('Invalid settings file');pause();for(const id of numeric){const e=$(id),value=saved[id];if(typeof value==='number'&&Number.isFinite(value))e.value=Math.min(Number(e.max),Math.max(Number(e.min),value));}if(typeof saved.color==='string'&&/^#[0-9a-f]{6}$/i.test(saved.color))$('color').value=saved.color;if(typeof saved.alpha==='boolean')$('alpha').checked=saved.alpha;for(const [id,key] of [['fps','fps'],['resolution','width']]){const val=String(saved[key]);if([...$(id).options].some(o=>o.value===val))$(id).value=val;}refreshAll();update();$('status').textContent='Settings loaded.'}catch(e){$('status').textContent='Could not load settings: '+e.message}finally{$('settingsFile').value=''}};
+function size(w){view.width=w;view.height=Math.round(w*9/16)}
+$('still').onclick=async()=>{pause();const s=settings();try{size(s.width);render(pos,s);download(await blob(),'pigment-'+s.seed+'.png');$('status').textContent='PNG saved at '+view.width+' × '+view.height;}catch(e){$('status').textContent=e.message}finally{size(960);update()}};
+// Standard uncompressed ZIP writer. PNG payloads are already compressed.
+const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc32(b){let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0}
+class Zip{constructor(){this.parts=[];this.central=[];this.offset=0;this.count=0;this.enc=new TextEncoder()}add(name,b){let n=this.enc.encode(name),c=crc32(b),l=new Uint8Array(30+n.length),d=new DataView(l.buffer);d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint32(14,c,true);d.setUint32(18,b.length,true);d.setUint32(22,b.length,true);d.setUint16(26,n.length,true);l.set(n,30);let h=new Uint8Array(46+n.length),v=new DataView(h.buffer);v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint32(16,c,true);v.setUint32(20,b.length,true);v.setUint32(24,b.length,true);v.setUint16(28,n.length,true);v.setUint32(42,this.offset,true);h.set(n,46);this.parts.push(l,b);this.central.push(h);this.offset+=l.length+b.length;this.count++}finish(){let size=this.central.reduce((n,b)=>n+b.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,this.count,true);v.setUint16(10,this.count,true);v.setUint32(12,size,true);v.setUint32(16,this.offset,true);return new Blob([...this.parts,...this.central,end],{type:'application/zip'})}}
+$('cancel').onclick=()=>{cancel=true;$('status').textContent='Cancelling after current frame…'};
+$('export').onclick=async()=>{if(busy)return;pause();busy=true;cancel=false;let s=settings(),count=Math.round(s.duration*s.fps);const controls=[...document.querySelectorAll('button,input,select')].filter(e=>e.id!=='cancel');controls.forEach(e=>e.disabled=true);$('cancel').hidden=false;$('progress').hidden=false;$('progress').value=0;let zip=new Zip();try{size(s.width);for(let i=0;i<count;i++){if(cancel)break;render(i/(count-1),s);let data=new Uint8Array(await(await blob()).arrayBuffer());zip.add('frames/pigment_'+String(i+1).padStart(6,'0')+'.png',data);if(zip.offset>700*1024*1024)throw Error('Export exceeded the 700 MB safety limit. Choose a smaller resolution, shorter duration or lower frame rate.');$('progress').value=(i+1)/count;$('status').textContent='Rendering frame '+(i+1)+' of '+count+'…';await new Promise(r=>setTimeout(r,0))}if(cancel){$('status').textContent='Render cancelled. No file exported.';return}zip.add('settings.json',new TextEncoder().encode(JSON.stringify({...s,frameCount:count,height:view.height,format:'PNG',alphaMode:'straight',experiment:6},null,2)));zip.add('README.txt',new TextEncoder().encode('Extract the ZIP. In Resolve, set the timeline frame rate to '+s.fps+' fps, then import the numbered PNG sequence from the frames folder. Check Clip Attributes for matching frame rate and straight alpha if needed.'));download(zip.finish(),'pigment-seed-'+s.seed+'-'+s.fps+'fps.zip');$('status').textContent='Export complete: '+count+' numbered PNGs plus settings.'}catch(e){$('status').textContent='Export failed: '+e.message}finally{busy=false;controls.forEach(e=>e.disabled=false);$('cancel').hidden=true;$('progress').hidden=true;size(960);update()}};
+bodyCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();cancel=true;$('status').textContent='Graphics context lost. Reload this file to restart.'});update();
+</script></body></html>

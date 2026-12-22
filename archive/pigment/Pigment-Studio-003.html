@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pigment Studio — Experiment 003</title>
+<style>
+:root{color-scheme:dark;--bg:#181a1b;--panel:#232627;--line:#383c3c;--muted:#a8aeac;--accent:#d9b486}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f1eee8;font:14px system-ui,-apple-system,sans-serif}header{display:flex;align-items:center;justify-content:space-between;padding:22px 30px;border-bottom:1px solid var(--line)}h1{font-size:21px;margin:0;font-weight:650;letter-spacing:-.5px}header small,.muted{color:var(--muted)}main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding:24px;max-width:1540px;margin:auto}.stage,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stage{align-self:start}.stage-top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px}.canvas-wrap{background:repeating-conic-gradient(#3c3d3d 0% 25%,#4a4b4b 0% 50%) 0 0/24px 24px;aspect-ratio:16/9}canvas{display:block;width:100%;height:100%;object-fit:contain}.transport{padding:16px 18px;display:grid;gap:12px}.row{display:flex;gap:10px;align-items:center}.space{justify-content:space-between}.transport .row input{flex:1}button,select,input[type=number]{border:1px solid #505454;background:#303435;color:#f5f1e9;border-radius:7px;padding:9px 12px;font:inherit}button{cursor:pointer}button:hover{background:#414646}button:disabled{opacity:.45;cursor:default}.primary{background:var(--accent);color:#221c15;border-color:var(--accent);font-weight:650}.primary:hover{background:#f0cd9f}input[type=range]{width:100%;accent-color:var(--accent)}.panel{padding:18px;display:grid;gap:15px}.panel h2{font-size:14px;margin:0;letter-spacing:.02em}.control{display:grid;gap:6px}.control label{display:flex;justify-content:space-between;align-items:center}.control output{font-variant-numeric:tabular-nums;color:#c6c9c5;font-size:12px}input[type=color]{padding:2px;width:44px;height:34px;border:1px solid var(--line);background:transparent;border-radius:6px}hr{border:0;border-top:1px solid var(--line);width:100%;margin:0}.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.export-grid select{width:100%;padding:8px}#status{font-size:12px;color:var(--muted);min-height:32px;line-height:1.5}progress{width:100%;accent-color:var(--accent)}.phase{font-size:12px;color:var(--accent)}.note{font-size:12px;line-height:1.55;color:var(--muted);margin:0}.timeline-label{font-variant-numeric:tabular-nums;white-space:nowrap}#error{display:none;padding:16px;color:#ffb5a5} @media(max-width:800px){main{grid-template-columns:1fr;padding:12px}header{padding:15px} .panel{grid-template-columns:1fr 1fr}.panel h2,.panel hr,.panel .wide{grid-column:1/-1}} 
+</style></head><body>
+<header><div><h1>Pigment Studio</h1><small>Experiment 003 · Directional pigment breakup</small></div><small>Local renderer · No uploads</small></header>
+<main><section class="stage"><div class="stage-top"><strong>Animation preview</strong><span class="phase" id="phase">Entry</span></div><div class="canvas-wrap"><canvas id="view" width="960" height="540"></canvas><div id="error"></div></div><div class="transport"><div class="row"><button id="play" aria-label="Play or pause">▶ Play</button><button id="restart" title="Return to first frame">↺</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline"><span class="timeline-label" id="time">0.00 / 4.00 s</span></div><p class="note">Watch the compact bundle break into branches after impact. Each fragment carries its texture with it and comes to rest.</p></div></section>
+<aside class="panel"><h2>Pigment</h2><div class="control"><label for="color">Color <input type="color" id="color" value="#a84634"></label></div>
+<div class="control"><label for="density">Density <output></output></label><input id="density" type="range" min="0.2" max="1.5" step=".01" value="1.05"></div>
+<div class="control"><label for="turbulence">Deformation <output></output></label><input id="turbulence" type="range" min="0" max="1.5" step=".01" value=".85"></div>
+<div class="control"><label for="dust">Loose particles <output></output></label><input id="dust" type="range" min="0" max="1.5" step=".01" value=".85"></div>
+<div class="control"><label for="spread">Impact spread <output></output></label><input id="spread" type="range" min=".5" max="1.5" step=".01" value="1"></div>
+<div class="control"><label for="direction">Throw angle <output></output></label><input id="direction" type="range" min="0" max="360" step="1" value="25"></div>
+<div class="control"><label for="duration">Duration <output></output></label><input id="duration" type="range" min="2" max="8" step=".5" value="4"></div>
+<div class="control"><label for="seed">Random seed</label><div class="row"><input id="seed" type="number" min="1" max="99999" value="1284" style="width:100%;min-width:0"><button id="random" title="Generate a new seed">Shuffle</button></div></div>
+<hr><h2>Export</h2><div class="export-grid wide"><div class="control"><label for="resolution">Resolution</label><select id="resolution"><option value="480">480 × 270</option><option value="960" selected>960 × 540</option><option value="1920">1920 × 1080</option></select></div><div class="control"><label for="fps">Frame rate</label><select id="fps"><option selected>24</option><option>30</option><option>60</option></select></div></div><label class="wide"><input id="alpha" type="checkbox"> Transparent background</label><div class="row wide"><button id="still">Save PNG</button><button id="export" class="primary" style="flex:1">Render PNG sequence</button></div><progress class="wide" id="progress" value="0" max="1" hidden></progress><button class="wide" id="cancel" hidden>Cancel render</button><div id="status" class="wide" role="status">Export creates a ZIP containing numbered PNG frames and settings. No video encoder is required.</div></aside></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), view=$('view');
+const gl=view.getContext('webgl',{alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
+const vertex='attribute vec2 a; void main(){gl_Position=vec4(a,0.,1.);}';
+const fragment=`precision highp float;
+uniform vec2 res;uniform float t,seed,density,turb,dust,spread,angle,alpha;uniform vec3 pigment;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+12.31;a*=.5;}return v;}
+mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+float ease(float x){return x*x*(3.-2.*x);}
+void main(){
+ vec2 uv=gl_FragCoord.xy/res;
+ vec2 p=(uv-.5)*vec2(res.x/res.y,1.);
+ vec2 dir=vec2(cos(angle),sin(angle)),across=vec2(-dir.y,dir.x);
+ vec2 S=vec2(seed*.0137,seed*.0193);
+ float fly=clamp(t/.25,0.,1.);
+ float post=max(0.,t-.25);
+ float travel=1.-pow(1.-fly,1.13);
+ vec2 center=-dir*(1.03*(1.-travel));
+ float pressure=smoothstep(.08,1.,fly);
+ float optical=0.,shade=0.,specks=0.;
+ // Six parent fragments, each with two smaller daughters. At launch, daughters
+ // are buried inside the parents. On impact they move on their own paths.
+ for(int i=0;i<18;i++){
+  float k=float(i),family=floor(k/3.),child=mod(k,3.);
+  vec2 pk=S+vec2(family*13.27,family*43.61);
+  vec2 key=pk+vec2(child*51.3,child*29.7);
+  float a=hash(pk)*6.2831853;
+  float j=hash(pk+11.7),l=hash(pk+21.3),m=hash(pk+35.4);
+  float h=hash(key+3.7),n2=hash(key+7.9),n3=hash(key+27.1);
+  // Compact initial cluster with a small, non-reversing drift during flight.
+  vec2 initial=rot(angle)*vec2(cos(a),sin(a))*(.018+.037*j);
+  vec2 drift=rot(angle)*vec2(cos(a+.8),sin(a+.8))*.022*l*pressure;
+  float b=a+angle+(m-.5)*.7*turb;
+  vec2 ray=vec2(cos(b),sin(b)),side=vec2(-ray.y,ray.x);
+  float kick=1.-exp(-post*(8.+l*11.));
+  // Monotonic travel: every parent accelerates outward then comes to rest.
+  // A second increasing curve adds a single-sided bend, not oscillation.
+  float anchor=mix(.18,1.,step(.5,family));
+  vec2 fan=ray*(.035+.17*m*m)*spread*kick*anchor+
+      side*(j-.5)*.065*turb*spread*kick*kick*anchor+dir*.04*kick*anchor;
+  float birth=.025+child*.046+.05*h;
+  float since=max(0.,post-birth);
+  float eject=1.-exp(-since*(5.+8.*n2));
+  float branchAngle=b+(child<1.5?-1.:1.)*(.22+.78*h)*turb;
+  vec2 branchDir=vec2(cos(branchAngle),sin(branchAngle));
+  vec2 branch=branchDir*(.035+.11*n3)*spread*eject;
+  float daughter=step(.5,child);
+  vec2 c=center+initial+drift+fan+daughter*branch;
+  float baseR=(.056+.033*l)*mix(1.30,1.,step(.5,family))*mix(1.,.51+.15*n2,daughter);
+  // One-way shearing/extension. A fragment retains its deformed silhouette.
+  float extension=kick*(.34+.55*m)+daughter*eject*(.45+.55*n3);
+  float width=baseR*(1.+extension)*mix(1.,.78,daughter*eject);
+  float height=baseR*(1.-.23*kick-.12*daughter*eject);
+  // Rotate only toward the direction of travel; no rocking motion.
+  float theta=b+mix((j-.5)*.45,(h-.5)*.4,daughter)*(1.-kick);
+  vec2 v=rot(-theta)*(p-c);
+  vec2 z=v/vec2(width,height);
+  z.x-=z.y*(h-.5)*.6*turb*kick;
+  float radial=length(z);
+  if(radial<2.55){
+    // Every noise sample is in material coordinates, not continuously
+    // advancing through the noise field. The grain moves WITH the fragment.
+    vec2 warp=vec2(fb(z*1.8+key),fb(z*1.7+key.yx))-.5;
+    vec2 zz=z+warp*turb*1.05;
+    float tex=fb(zz*3.8+key);
+    float detail=noise(zz*21.+key);
+    float grit=hash(floor(zz*72.)+key);
+    float edge=length(zz)+(tex-.48)*.58;
+    float core=(1.-smoothstep(.53,1.13,edge))*(.72+.28*detail);
+    float breakup=smoothstep(.34,.65,fb(zz*9.5+key));
+    float mist=(1.-smoothstep(.95,2.05,edge))*breakup*dust*(.20+.12*daughter*eject);
+    float weight=mix(1.,.74,daughter);
+    float contribution=(core*1.75+mist)*density*weight*(.87+.13*grit);
+    optical+=contribution;
+    shade+=contribution*((tex-.48)*.20+(detail-.5)*.19+(grit-.5)*.16+(h-.5)*.13);
+    // Grains are stable in the local coordinates of each fragment.
+    vec2 gg=z*(13.+9.*n2);vec2 cell=floor(gg),ff=fract(gg);
+    float gh=hash(cell+key);
+    vec2 cp=vec2(hash(cell+key+1.4),hash(cell+key+7.1));
+    float dotp=1.-smoothstep(.055,.17,length(ff-cp));
+    float envelope=(1.-smoothstep(.85,2.55,radial))*smoothstep(.5,1.2,radial);
+    specks+=dotp*step(.68-dust*.15,gh)*envelope*dust*.37;
+  }
+ }
+ float grain=hash(floor(gl_FragCoord.xy));
+ float A=(1.-exp(-optical*1.8));
+ A=clamp(A+specks,0.,1.)*smoothstep(0.,.025,t);
+ float sh=shade/max(optical,.001);
+ vec3 col=clamp(pigment*(1.+sh)+vec3(.025)*(1.-A),0.,1.);
+ vec3 paper=vec3(.92,.886,.81)+(noise(p*65.)-.5)*.037+(grain-.5)*.042;
+ if(alpha>.5)gl_FragColor=vec4(col,A);else gl_FragColor=vec4(mix(paper,col,A),1.);
+}`;
+let program;
+function compile(type,src){const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x}
+try{if(!gl)throw Error('WebGL is not available. Enable hardware acceleration or try Chrome/Firefox.');program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);}catch(e){$('error').style.display='block';$('error').textContent=e.message;view.style.display='none';throw e}
+const loc=Object.fromEntries(['res','t','seed','density','turb','dust','spread','angle','alpha','pigment'].map(k=>[k,gl.getUniformLocation(program,k)]));const numeric=['density','turbulence','dust','spread','direction','duration','seed'];
+function settings(){return Object.assign(Object.fromEntries(numeric.map(id=>[id,Number($(id).value)])),{color:$('color').value,alpha:$('alpha').checked,fps:Number($('fps').value),width:Number($('resolution').value)})}
+function render(p,s=settings()){
+ const f=(k,v)=>gl.uniform1f(loc[k],v);gl.viewport(0,0,view.width,view.height);gl.uniform2f(loc.res,view.width,view.height);f('t',p);f('seed',s.seed);f('density',s.density);f('turb',s.turbulence);f('dust',s.dust);f('spread',s.spread);f('angle',s.direction*Math.PI/180);f('alpha',s.alpha?1:0);gl.uniform3fv(loc.pigment,[1,3,5].map(i=>parseInt(s.color.slice(i,i+2),16)/255));gl.drawArrays(gl.TRIANGLES,0,6);
+}
+let pos=.34,initialPreview=true,playing=false,last=0,busy=false,cancel=false,raf=0;
+function update(){render(pos);$('scrub').value=Math.round(pos*1000);$('time').textContent=(pos*Number($('duration').value)).toFixed(2)+' / '+Number($('duration').value).toFixed(2)+' s';$('phase').textContent=pos<.06?'Entry':pos<.25?'In flight':pos<.48?'Impact':'Settlement'}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play'}
+function tick(now){if(!playing)return;pos=Math.min(1,pos+(now-last)/1000/Number($('duration').value));last=now;update();if(pos>=1)pause();else raf=requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(playing){pause();return}if(pos>=1||initialPreview)pos=0;initialPreview=false;last=performance.now();playing=true;$('play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)};
+$('restart').onclick=()=>{pause();initialPreview=false;pos=0;update()};$('scrub').oninput=()=>{pause();initialPreview=false;pos=Number($('scrub').value)/1000;update()};
+for(const el of document.querySelectorAll('.control input[type=range]')){const out=el.parentElement.querySelector('output');const refresh=()=>out.textContent=el.value+(el.id==='duration'?' s':el.id==='direction'?'°':'');refresh();el.addEventListener('input',()=>{refresh();update()})}
+for(const id of ['seed','color','alpha'])$(id).addEventListener('input',update);
+$('random').onclick=()=>{$('seed').value=1+Math.floor(Math.random()*99999);if(pos===0)pos=.38;update()};
+function blob(){gl.finish();return new Promise((resolve,reject)=>view.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed')),'image/png'))}
+function download(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+function size(w){view.width=w;view.height=Math.round(w*9/16)}
+$('still').onclick=async()=>{pause();const s=settings();try{size(s.width);render(pos,s);download(await blob(),'pigment-'+s.seed+'.png');$('status').textContent='PNG saved at '+view.width+' × '+view.height;}catch(e){$('status').textContent=e.message}finally{size(960);update()}};
+// Standard uncompressed ZIP writer. PNG payloads are already compressed.
+const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc32(b){let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0}
+class Zip{constructor(){this.parts=[];this.central=[];this.offset=0;this.count=0;this.enc=new TextEncoder()}add(name,b){let n=this.enc.encode(name),c=crc32(b),l=new Uint8Array(30+n.length),d=new DataView(l.buffer);d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint32(14,c,true);d.setUint32(18,b.length,true);d.setUint32(22,b.length,true);d.setUint16(26,n.length,true);l.set(n,30);let h=new Uint8Array(46+n.length),v=new DataView(h.buffer);v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint32(16,c,true);v.setUint32(20,b.length,true);v.setUint32(24,b.length,true);v.setUint16(28,n.length,true);v.setUint32(42,this.offset,true);h.set(n,46);this.parts.push(l,b);this.central.push(h);this.offset+=l.length+b.length;this.count++}finish(){let size=this.central.reduce((n,b)=>n+b.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,this.count,true);v.setUint16(10,this.count,true);v.setUint32(12,size,true);v.setUint32(16,this.offset,true);return new Blob([...this.parts,...this.central,end],{type:'application/zip'})}}
+$('cancel').onclick=()=>{cancel=true;$('status').textContent='Cancelling after current frame…'};
+$('export').onclick=async()=>{if(busy)return;pause();busy=true;cancel=false;let s=settings(),count=Math.round(s.duration*s.fps);const controls=[...document.querySelectorAll('button,input,select')].filter(e=>e.id!=='cancel');controls.forEach(e=>e.disabled=true);$('cancel').hidden=false;$('progress').hidden=false;$('progress').value=0;let zip=new Zip();try{size(s.width);for(let i=0;i<count;i++){if(cancel)break;render(i/(count-1),s);let data=new Uint8Array(await(await blob()).arrayBuffer());zip.add('frames/pigment_'+String(i+1).padStart(6,'0')+'.png',data);if(zip.offset>700*1024*1024)throw Error('Export exceeded the 700 MB safety limit. Choose a smaller resolution, shorter duration or lower frame rate.');$('progress').value=(i+1)/count;$('status').textContent='Rendering frame '+(i+1)+' of '+count+'…';await new Promise(r=>setTimeout(r,0))}if(cancel){$('status').textContent='Render cancelled. No file exported.';return}zip.add('settings.json',new TextEncoder().encode(JSON.stringify({...s,frameCount:count,height:view.height,format:'PNG',alphaMode:'straight',experiment:3},null,2)));zip.add('README.txt',new TextEncoder().encode('Extract the ZIP. In Resolve, set the timeline frame rate to '+s.fps+' fps, then import the numbered PNG sequence from the frames folder. Check Clip Attributes for matching frame rate and straight alpha if needed.'));download(zip.finish(),'pigment-seed-'+s.seed+'-'+s.fps+'fps.zip');$('status').textContent='Export complete: '+count+' numbered PNGs plus settings.'}catch(e){$('status').textContent='Export failed: '+e.message}finally{busy=false;controls.forEach(e=>e.disabled=false);$('cancel').hidden=true;$('progress').hidden=true;size(960);update()}};
+view.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();cancel=true;$('status').textContent='Graphics context lost. Reload this file to restart.'});update();
+</script></body></html>

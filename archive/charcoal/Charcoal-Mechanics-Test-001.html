@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Charcoal Mechanics Test</title>
+<style>
+:root{color-scheme:dark;--paper:#f4f0e8;--bg:#191a19;--panel:#222321;--line:#3b3d38;--text:#e7e6df;--muted:#aaa99e;--accent:#e2bb86}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif}header{max-width:1350px;margin:auto;padding:25px 26px 17px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}h1{font-size:24px;font-weight:650;letter-spacing:-.6px;margin:0}h2{font-size:14px;margin:0 0 12px}p{margin:6px 0;color:var(--muted)}main{max-width:1350px;margin:auto;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:24px}.canvasbox{background:var(--paper);border-radius:5px;overflow:hidden;position:relative;box-shadow:0 6px 22px #0004}canvas{display:block;width:100%;height:auto}.canvashead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.caption{font-size:12px;color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:17px;margin-bottom:14px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row>*{flex-shrink:0}button,select{font:inherit;color:var(--text);background:#31322d;border:1px solid #4b4d45;border-radius:6px;padding:8px 12px;cursor:pointer}button.primary{background:var(--accent);color:#211c17;border-color:var(--accent);font-weight:650}button:disabled{opacity:.4;cursor:not-allowed}input[type=range]{accent-color:var(--accent);width:100%;margin:6px 0 14px}label{display:flex;justify-content:space-between;color:#deddd3;font-size:13px;margin-top:9px}output{font-variant-numeric:tabular-nums;color:var(--accent)}#scrub{margin:12px 0 4px}.status{font-size:12px;color:var(--muted);min-height:22px;overflow-wrap:anywhere}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ref{width:100%;max-width:220px;margin:0 auto}.guide{color:var(--muted);font-size:13px}.guide strong{color:var(--text)}@media(max-width:790px){main{grid-template-columns:1fr;padding:12px}header{padding:16px}.two{grid-template-columns:1fr 1fr}}
+</style></head><body><header><div><h1>Charcoal Mechanics Test</h1><p>Drawing engine experiment · sphere study</p></div><span class="caption">Live preview</span></header>
+<main><section><div class="canvashead"><h2>Drawing canvas</h2><span class="caption" id="phase">Ready</span></div><div class="canvasbox"><canvas id="drawing" width="720" height="480"></canvas></div>
+<input id="scrub" aria-label="Drawing position" type="range" min="0" max="1000" value="0"><div class="row"><button id="play" class="primary">Play</button><button id="restart">Restart</button><button id="finish">Show finished</button><button id="save">Save current PNG</button><span id="clock" class="caption">0.0 s / 45.0 s</span></div><p id="status" class="status">Preparing drawing…</p>
+<div class="panel" style="margin-top:15px"><h2>What to look for</h2><p class="guide">The outline should be drawn as a handful of continuous gestures. Each shaded area should build through overlapping marks, with the texture and darkness accumulating rather than fading into the reference. Compare one active region with several regions at once.</p></div></section>
+<aside><div class="panel"><div class="canvashead"><h2>Tonal reference</h2><span class="caption">Not used as drawing pixels</span></div><div class="canvasbox ref"><canvas id="reference" width="720" height="480"></canvas></div><p>The reference is a mathematical lighting model. Only its tonal values guide the charcoal strokes.</p></div>
+<div class="panel"><h2>Drawing controls</h2>
+<label for="regions">Simultaneous regions <output id="regionsOut">1</output></label><input id="regions" type="range" min="1" max="4" value="1">
+<label for="duration">Single-region duration <output id="durationOut">45 s</output></label><input id="duration" type="range" min="8" max="120" step="1" value="45">
+<label for="brush">Charcoal width <output id="brushOut"></output></label><input id="brush" type="range" min=".6" max="1.8" step=".1" value="1">
+<label for="pressure">Pressure <output id="pressureOut"></output></label><input id="pressure" type="range" min=".55" max="1.45" step=".05" value="1">
+<label for="grain">Charcoal grain <output id="grainOut"></output></label><input id="grain" type="range" min="0" max="1" step=".05" value=".7">
+<label for="angle">Hatching angle <output id="angleOut"></output></label><input id="angle" type="range" min="0" max="180" step="5" value="125">
+<label for="detail">Stroke budget per region <output id="detailOut"></output></label><input id="detail" type="range" min="40" max="200" step="10" value="110">
+<label for="seed">Variation seed</label><input id="seed" type="number" min="1" max="99999" value="3489" style="width:100%;background:#171815;color:#e7e6df;border:1px solid #505248;padding:7px;border-radius:5px;margin:8px 0 14px">
+<button id="rebuild" class="primary" style="width:100%">Rebuild drawing</button><p class="caption">Changing region count or duration only reschedules the existing strokes. Other controls rebuild the drawing.</p></div>
+<div class="panel"><h2>Method</h2><p class="guide"><strong>1. Contour:</strong> lightly sketch the sphere outline.</p><p class="guide"><strong>2. Charcoal shading:</strong> broad marks establish tonal masses, followed by repeated directional hatching and crosshatching. The engine measures the remaining tonal deficit after each mark.</p><p class="guide"><strong>3. Playback:</strong> draw the same planned marks independently in up to four separate areas. Total time is reduced as regions are drawn together.</p><p class="guide">No image reveal, stage dissolve, or final-image replacement.</p></div></aside></main>
+<script>
+// Independent procedural charcoal renderer. Tonal reference is read only by the planner.
+const W=720,H=480,CX=360,CY=240,R=177;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function rng(seed){return()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296}}
+function sphere(x,y){return Math.hypot(x-CX,y-CY)<=R}
+function tonal(x,y){let nx=(x-CX)/R,ny=(y-CY)/R,r2=nx*nx+ny*ny;if(r2>=1)return 0;
+ let nz=Math.sqrt(1-r2),light=clamp(-.58*nx-.62*ny+.53*nz,0,1),reflected=.15*Math.max(0,ny)*Math.max(0,nx+.35);
+ return clamp(.84*(1-light)**.92-reflected-.025,0,.83)}
+const target=new Float32Array(W*H),grainMap=new Float32Array(W*H),paper=new Uint8Array(W*H);{
+ let random=rng(1127);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x;target[i]=tonal(x,y);let n=random();grainMap[i]=n;paper[i]=Math.round(244+5*(n-.5)+2*(random()-.5));}}
+function value(a,x,y){x=clamp(Math.round(x),0,W-1);y=clamp(Math.round(y),0,H-1);return a[y*W+x]}
+function deficit(ink,x,y){return Math.max(0,value(target,x,y)-value(ink,x,y))}
+function strokesToDabs(st){let out=[];let a=st.points[0],carry=0,spacing=Math.max(1,st.width*.29);
+ for(let j=1;j<st.points.length;j++){let b=st.points[j],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>.001){for(let d=carry;d<len;d+=spacing)out.push({x:a[0]+dx*d/len,y:a[1]+dy*d/len,angle:Math.atan2(dy,dx)});carry=(carry-len)%spacing;if(carry<0)carry+=spacing;}a=b}
+ if(!out.length)out.push({x:a[0],y:a[1],angle:0});return out}
+function deposit(ink,st,dab,j,n,opt){let t=(j+.5)/n,rad=st.width*.5*(.73+.27*Math.sin(Math.PI*t)),r=Math.max(.85,rad),a=dab.angle,sn=Math.sin(a),cs=Math.cos(a),p=st.pressure*opt.pressure*(.7+.3*Math.sin(Math.PI*t)),gr=opt.grain;
+ let x0=Math.max(0,Math.floor(dab.x-r-1)),x1=Math.min(W-1,Math.ceil(dab.x+r+1)),y0=Math.max(0,Math.floor(dab.y-r-1)),y1=Math.min(H-1,Math.ceil(dab.y+r+1));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(st.shade&&!sphere(x,y))continue;let dx=x-dab.x,dy=y-dab.y,d=Math.hypot(dx,dy)/r;if(d>=1)continue;let i=y*W+x,g=grainMap[i],cross=-dx*sn+dy*cs;
+ let bristle=.69+.31*Math.sin(cross*2.2+st.pattern),tooth=(1-gr)+gr*(g<.20?.07:.37+.63*g);
+ let edge= Math.pow(1-d*d,.65),alpha=clamp(p*edge*tooth*bristle,0,.78);
+ ink[i]+= (1-ink[i])*alpha;}
+}
+function applyStroke(ink,st,opt){st.dabs=strokesToDabs(st);for(let j=0;j<st.dabs.length;j++)deposit(ink,st,st.dabs[j],j,st.dabs.length,opt)}
+function plan(opt){let rand=rng(opt.seed),ink=new Float32Array(W*H),outline=[],groups=[];
+ // Overlapping arcs are actual marks rather than masks of a rendered contour.
+ for(let k=0;k<9;k++){let begin=k*Math.PI*2/9-.22,end=(k+1)*Math.PI*2/9-.16,pts=[],n=20;for(let j=0;j<=n;j++){let theta=begin+(end-begin)*j/n,rad=R-1.9+1.5*Math.sin(theta*11+0.7)+.6*Math.sin(theta*23);pts.push([CX+Math.cos(theta)*rad,CY+Math.sin(theta)*rad]);}let st={points:pts,width:3.6*opt.brush,pressure:.27+rand()*.11,pattern:rand()*6,shade:false};applyStroke(ink,st,opt);outline.push(st)}
+ // Grid cells are selection windows only. Brush paths can cross cell boundaries.
+ let cols=4,rows=4,step=R*2/cols,cells=[];
+ for(let gy=0;gy<rows;gy++)for(let gx=0;gx<cols;gx++){let x0=CX-R+gx*step,y0=CY-R+gy*step,x1=x0+step,y1=y0+step,mass=0;for(let y=y0;y<y1;y+=6)for(let x=x0;x<x1;x+=6)mass+=value(target,x,y);if(mass>.7)cells.push({x0,y0,x1,y1,mass,gx,gy});}
+ cells.sort((a,b)=>b.mass-a.mass);
+ let maxMass=cells[0].mass;
+ for(const cell of cells){let marks=[],bud=Math.max(12,Math.round(opt.detail*(.25+.75*cell.mass/maxMass)));
+  for(let pass=0;pass<3;pass++){let count=Math.round(bud*[.35,.44,.21][pass]),base=opt.angle*Math.PI/180+(pass===2?1.35:0);
+   for(let k=0;k<count;k++){
+    let bx=0,by=0,best=0,need=0;
+    // Sample many possible centers. Current residual, not source pixel copying, drives placement.
+    for(let n=0;n<110;n++){let x=cell.x0+rand()*step,y=cell.y0+rand()*step;if(!sphere(x,y))continue;
+     let d=deficit(ink,x,y),avg=(d*2+deficit(ink,x+3,y)+deficit(ink,x-3,y)+deficit(ink,x,y+3)+deficit(ink,x,y-3))/6;
+     let score=avg*(.82+rand()*.35);if(score>best){best=score;bx=x;by=y;need=avg}}
+    if(best<(.055+pass*.012))break;
+    let theta=base+(rand()-.5)*.37+.14*(by-CY)/R,dx=Math.cos(theta),dy=Math.sin(theta),bend=(rand()-.5)*.17;
+    let width=opt.brush*[15,6,3.8][pass]*(.78+rand()*.45),half=[29,23,18][pass]*(.65+rand()*.55);
+    function walk(sign){let p=[],prev=[bx,by];for(let q=2;q<=half;q+=2){let xx=bx+sign*dx*q-dy*bend*q*q/half,yy=by+sign*dy*q+dx*bend*q*q/half;if(!sphere(xx,yy)||deficit(ink,xx,yy)<Math.max(.035,need*.20))break;p.push([xx,yy]);prev=[xx,yy]}return p}
+    let points=[...walk(-1).reverse(),[bx,by],...walk(1)];if(points.length<2)points=[[bx-dx,by-dy],[bx+dx,by+dy]];
+    let st={points,width,pressure:clamp(need*[.55,.83,1.05][pass],.065,.39),pattern:rand()*Math.PI*2,shade:true,pass,cell:[cell.gx,cell.gy]};applyStroke(ink,st,opt);marks.push(st);
+   }
+  }if(marks.length)groups.push({marks,...cell});
+ }
+ let err=0,base=0;for(let i=0;i<target.length;i++){err+=Math.abs(target[i]-ink[i]);base+=target[i]}
+ return {outline,groups,ink,match:Math.max(0,1-err/base)};
+}
+function schedule(result,lanes,duration){let events=[],t=0,outlineTime=duration*.12,shadeTime=duration*.88,n=result.outline.length;
+ function emit(st,start,end,phase){for(let j=0;j<st.dabs.length;j++)events.push({t:start+(end-start)*(j+1)/st.dabs.length,st,j,phase})}
+ result.outline.forEach((s,i)=>emit(s,i*outlineTime/n,(i+1)*outlineTime/n,'Contour'));
+ const total=result.groups.reduce((acc,g)=>acc+g.marks.reduce((a,s)=>a+Math.max(6,s.dabs.length),0),0);
+ // Greedy scheduling, avoiding adjacent simultaneously active regions when possible.
+ let remaining=[...result.groups],laneEnd=Array(lanes).fill(outlineTime),laneCell=Array(lanes).fill(null);
+ while(remaining.length){let lane=laneEnd.indexOf(Math.min(...laneEnd)),start=laneEnd[lane];
+  let idx=remaining.findIndex(g=>laneCell.every((c,j)=>j===lane||laneEnd[j]<=start||!c||Math.abs(c.gx-g.gx)+Math.abs(c.gy-g.gy)>1));if(idx<0)idx=0;
+  let g=remaining.splice(idx,1)[0];laneCell[lane]=g;let x=start;
+  for(let st of g.marks){let len=shadeTime*Math.max(6,st.dabs.length)/Math.max(1,total);emit(st,x,x+len,['Broad shading','Hatching','Crosshatching'][st.pass]);x+=len}laneEnd[lane]=x;
+ }
+ events.sort((a,b)=>a.t-b.t);return {events,duration:Math.max(outlineTime,...laneEnd),outlineTime};
+}
+function rgba(ink,reference=false){let data=new Uint8ClampedArray(W*H*4);for(let i=0;i<ink.length;i++){let v=paper[i]*(1-ink[i]*.94);data[i*4]=v;data[i*4+1]=v*.989;data[i*4+2]=v*.966;data[i*4+3]=255;}return data}
+</script>
+<script>
+const $=id=>document.getElementById(id),ctx=$('drawing').getContext('2d'),ref=$('reference').getContext('2d');let result=null,timeline=null,ink=new Float32Array(W*H),eventIndex=0,pos=0,playing=false,raf=0,last=0,config=null,busy=false;
+function options(){return Object.fromEntries(['brush','pressure','grain','angle','detail','seed'].map(x=>[x,+$(x).value]))}
+function labels(){for(const k of ['regions','duration','brush','pressure','grain','angle','detail'])$(k+'Out').value=$(k).value+({duration:' s',angle:'°',brush:'×',pressure:'×'}[k]||'')}
+function draw(q,a){q.putImageData(new ImageData(rgba(a),W,H),0,0)}
+function render(t){if(!timeline)return;pos=clamp(t,0,timeline.duration);let ev=timeline.events;if(eventIndex>0&&ev[eventIndex-1].t>pos){ink.fill(0);eventIndex=0}while(eventIndex<ev.length&&ev[eventIndex].t<=pos){let e=ev[eventIndex++];deposit(ink,e.st,e.st.dabs[e.j],e.j,e.st.dabs.length,config)}
+ draw(ctx,ink);$('scrub').value=Math.round(pos/timeline.duration*1000);$('clock').textContent=pos.toFixed(1)+' s / '+timeline.duration.toFixed(1)+' s';$('phase').textContent=pos===0?'Blank paper':pos>=timeline.duration?'Drawing complete':pos<timeline.outlineTime?'Contour':'Building tonal regions';}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='Play'}
+function loop(now){if(!playing)return;if(!last)last=now;let dt=Math.min(.12,(now-last)/1000);last=now;render(pos+dt);if(pos>=timeline.duration){pause();return}raf=requestAnimationFrame(loop)}
+function play(){if(!timeline||busy)return;if(playing){pause();return}if(pos>=timeline.duration)render(0);playing=true;last=0;$('play').textContent='Pause';raf=requestAnimationFrame(loop)}
+function reschedule(){if(!result||busy)return;pause();timeline=schedule(result,+$('regions').value,+$('duration').value);ink.fill(0);eventIndex=0;render(0);$('status').textContent=result.outline.length+' contour strokes · '+result.groups.reduce((a,g)=>a+g.marks.length,0)+' shading strokes · '+result.groups.length+' regions · '+Math.round(result.match*100)+'% tonal agreement (texture intentionally varies)'}
+async function rebuild(){if(busy)return;pause();busy=true;$('rebuild').disabled=true;$('play').disabled=true;$('status').textContent='Planning charcoal marks…';await new Promise(r=>setTimeout(r,30));try{config=options();result=plan(config);busy=false;reschedule()}catch(e){$('status').textContent='Planning failed: '+e.message;busy=false}finally{$('play').disabled=false;$('rebuild').disabled=false}}
+$('play').onclick=play;$('restart').onclick=()=>{pause();render(0)};$('finish').onclick=()=>{pause();if(timeline)render(timeline.duration)};$('scrub').oninput=()=>{pause();if(timeline)render(+$('scrub').value/1000*timeline.duration)};$('save').onclick=()=>{let a=document.createElement('a');a.download='charcoal-sphere.png';a.href=$('drawing').toDataURL('image/png');a.click()};$('rebuild').onclick=rebuild;
+for(const k of ['regions','duration','brush','pressure','grain','angle','detail'])$(k).oninput=labels;
+for(const k of ['regions','duration'])$(k).onchange=reschedule;
+for(const k of ['brush','pressure','grain','angle','detail','seed'])$(k).onchange=()=>{$('status').textContent='Settings changed — click Rebuild drawing.'};
+labels();draw(ref,target);draw(ctx,ink);rebuild();
+</script></body></html>

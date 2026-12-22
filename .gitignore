@@ -1,0 +1,12 @@
+# Local working and exported media (keep large sequences outside Git)
+.DS_Store
+Thumbs.db
+frames/
+exports/
+output/
+*.zip
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.tmp

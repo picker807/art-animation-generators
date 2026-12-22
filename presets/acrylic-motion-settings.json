@@ -1,0 +1,17 @@
+{
+  "flow": 1,
+  "smear": 0.66,
+  "scale": 0.35,
+  "texture": 0.25,
+  "hold": 0.15,
+  "sensitivity": 0.11,
+  "stagger": 0.45,
+  "duration": 4,
+  "seed": 22739,
+  "brushSize": 10,
+  "mode": "local",
+  "effect": "clay",
+  "width": 1920,
+  "fps": 24,
+  "exportMethod": "folder"
+}
